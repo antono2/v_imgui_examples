@@ -73,9 +73,9 @@ v run .
 If setup installed the dependencies into its default isolated directory, use
 `VMODULES="$PWD/build/modules" v run .`. Run
 `./setup.vsh --check --example glfw_vulkan` to diagnose missing prerequisites,
-or rerun `./setup.vsh` to prepare or rebuild them. If a V3 build on Linux
-fails or crashes on launch, try `v -old-compiler run .` with a V checkout that
-provides the compatibility compiler, or use a released V 0.5.2 executable.
+or rerun `./setup.vsh` to prepare or rebuild them. If a development V build
+fails or crashes on launch, try a current upstream V build. The GLFW/Vulkan
+example also runs with the standalone V 0.5.2 release.
 
 For automation, explicit options skip the menus and setup confirmation. System
 installers may still request administrator authorization:
