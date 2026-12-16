@@ -63,6 +63,18 @@ build or rebuild it on later visits. Widget gallery is the default choice.
 Missing tools are reported with next steps. System package installation requires
 confirmation in the guided flow.
 
+On Linux, if the V and native dependencies are already available to your shell,
+launch the default GLFW/Vulkan demo directly from the repository root:
+
+```sh
+v run .
+```
+
+If setup installed the dependencies into its default isolated directory, use
+`VMODULES="$PWD/build/modules" v run .`. Run
+`./setup.vsh --check --example glfw_vulkan` to diagnose missing prerequisites,
+or rerun `./setup.vsh` to prepare or rebuild them.
+
 For automation, explicit options skip the menus and setup confirmation. System
 installers may still request administrator authorization:
 

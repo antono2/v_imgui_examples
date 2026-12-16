@@ -88,6 +88,11 @@ jobs:
           ./source/demo/setup.vsh --help
           v run source/demo/scripts/build_desktop.vsh --output "$RUNNER_TEMP" -no-memory-limit \
             -path "$GITHUB_WORKSPACE/source/modules/antono2|@vlib|@vmodules" -cc gcc
+      - name: Verify the default source launch
+        working-directory: source/demo
+        env:
+          VIMGUI_SMOKE_FRAMES: '60'
+        run: xvfb-run -a v run .
       - name: Render desktop examples with Vulkan validation
         run: v run source/demo/scripts/smoke_desktop.vsh "$RUNNER_TEMP"
       - name: Check native window startup recovery
