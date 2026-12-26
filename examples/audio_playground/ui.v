@@ -67,7 +67,7 @@ fn (mut d Demo) draw() {
 	imgui.set_next_window_size(io.DisplaySize, int(imgui.Cond_.always))
 	flags := int(imgui.WindowFlags_.no_title_bar) | int(imgui.WindowFlags_.no_resize) | int(imgui.WindowFlags_.no_move) | int(imgui.WindowFlags_.no_saved_settings) | int(imgui.WindowFlags_.no_collapse)
 	d.items.clear()
-	if imgui.begin(c'Audio playground', unsafe { nil }, flags) {
+	if imgui.begin(c'Audio playground', unsafe { nil }, imgui.WindowFlags(flags)) {
 		imgui.push_font(unsafe { nil }, 26)
 		text('Audio playground')
 		imgui.pop_font()

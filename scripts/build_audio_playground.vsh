@@ -1,4 +1,4 @@
-// Build the desktop audio example with isolated, pinned V and native dependencies.
+// Build the desktop audio example with isolated native dependencies and the selected V.
 import flag
 import os
 import x.json2
@@ -219,7 +219,7 @@ fn copy_windows_runtime(imgui string, native string, cc string, destination stri
 	}
 }
 
-fn build(root string, modules string, compiler_arg string, tools Tools, test_model bool, launch bool) ! {
+fn build(root string, modules string, compiler_arg string, tested_v bool, tools Tools, test_model bool, launch bool) ! {
 	example := os.join_path(root, 'examples', 'audio_playground')
 	pins := json2.decode[Pins](os.read_file(os.join_path(example, 'dependencies.json'))!)!
 	mut environment := os.environ()
@@ -236,10 +236,12 @@ fn build(root string, modules string, compiler_arg string, tools Tools, test_mod
 	audio := os.join_path(antono2, 'audio')
 	run(['git', '-C', imgui, 'submodule', 'update', '--init', '--recursive', '--depth', '1', 'cimgui',
 		'cimplot'], environment)!
-	compiler := if compiler_arg == '' {
+	compiler := if tested_v {
 		prepare_compiler(root, pins, tools, environment)!
-	} else {
+	} else if compiler_arg != '' {
 		os.abs_path(compiler_arg)
+	} else {
+		@VEXE
 	}
 	native := build_imgui(root, modules, imgui, tools, environment)!
 	environment['VMODULES'] = modules
@@ -288,6 +290,7 @@ fn run_cli(args []string) ! {
 	modules := parser.string('modules', 0, os.join_path(root, 'build', 'audio', 'modules'),
 		'module checkout root')
 	compiler := parser.string('compiler', 0, '', 'explicit compatibility compiler')
+	tested_v := parser.bool('tested-v', 0, false, 'build and use the cached tested V compiler')
 	ci := parser.bool('ci', 0, false, 'use the hosted MinGW toolchain on Windows')
 	check := parser.bool('check', 0, false, 'check local prerequisites without downloads')
 	launch := parser.bool('run', 0, false, 'launch the finished example')
@@ -299,6 +302,9 @@ fn run_cli(args []string) ! {
 	if parser.finalize()!.len != 0 {
 		return error('unexpected positional arguments')
 	}
+	if tested_v && compiler != '' {
+		return error('Choose either --tested-v or --compiler.')
+	}
 	if ci && os.user_os() == 'windows' {
 		configure_ci_mingw()!
 	}
@@ -307,7 +313,12 @@ fn run_cli(args []string) ! {
 		println('Build prerequisites found. Running also requires a Vulkan-capable display and driver.')
 		return
 	}
-	build(root, os.abs_path(modules), compiler, tools, test_model, launch)!
+	build(root, os.abs_path(modules), compiler, tested_v, tools, test_model, launch) or {
+		if !tested_v && compiler == '' {
+			eprintln('If V is incompatible, update it with v up or rerun this command with --tested-v.')
+		}
+		return err
+	}
 }
 
 run_cli(os.args[1..]) or {
