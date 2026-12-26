@@ -26,9 +26,14 @@ Prerequisites:
 
 Pins are in [`dependencies.json`](../examples/audio_playground/dependencies.json).
 CMake receives a headers-only Vulkan package; a Vulkan SDK is not needed to compile.
-The builder bootstraps the explicit V1 compatibility compiler from pinned V/VC
-sources, uses the garbage collector for the long-running UI and builds native
-ImGui and miniaudio libraries. It uses Vulkan headers from the pinned binding.
+The builder uses V from PATH and builds the native ImGui and miniaudio libraries.
+It uses Vulkan headers from the pinned binding. If your V is incompatible, run
+`v up` to update it or use the tested compiler in one command:
+
+```sh
+v run scripts/build_audio_playground.vsh --tested-v --run
+```
+
 The generated bindings are large: allow approximately 11 GiB RAM/swap for builds.
 
 Output is `build/audio_playground` (`.exe` on Windows). `--modules PATH` chooses
