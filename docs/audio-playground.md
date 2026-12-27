@@ -44,6 +44,17 @@ Output is `build/audio_playground` (`.exe` on Windows). `--modules PATH` chooses
 an isolated dependency directory; `--compiler PATH` chooses an explicitly compatible
 V compiler. Existing tracked dependency edits cause a refusal rather than a reset.
 
+The default build uses the ImGui commit in `dependencies.json`. To qualify
+another ImGui checkout, pass its full commit SHA with `--imgui-revision`.
+Use a separate module cache to keep the two native builds available.
+
+```sh
+v run scripts/build_audio_playground.vsh --modules build/audio/imgui-preview \
+  --imgui-revision 6dc6b835b038637a8b8539939b0e6e5cc3274644 --test-model
+```
+
+Omit `--imgui-revision` to build with the pinned ImGui revision again.
+
 ## Display scaling and interaction
 
 On Windows/Linux the GLFW monitor content scale drives font size, spacing and
@@ -79,8 +90,9 @@ v run tests/desktop/audio_input.vsh
 v run tests/desktop/audio_output.vsh
 ```
 
-The build check also loads the executable with `--help`, checking runtime library
-discovery without opening a window or an audio device.
+The build check loads the executable with `--help` and verifies that the
+selected native ImGui build emits geometry for the diagram's lines and circles.
+These checks use neither a window nor an audio device.
 
 The input test needs Xvfb, xauth, xrdb, xdotool, ImageMagick and a Vulkan driver
 (Lavapipe is supported). It creates a separate **1920×1080** display and tests 100%, 109%,

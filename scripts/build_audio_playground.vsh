@@ -16,6 +16,7 @@ const windows_bootstrap_stack_bytes = 32 * 1024 * 1024
 const ci_mingw_gcc = 'x86_64-w64-mingw32-gcc.exe'
 const ci_mingw_gxx = 'x86_64-w64-mingw32-g++.exe'
 const audio_default_branch = 'refs/heads/main'
+const git_sha1_length = 40
 
 struct Pins {
 	v       string
@@ -229,7 +230,7 @@ fn copy_windows_runtime(imgui string, native string, cc string, destination stri
 	}
 }
 
-fn build(root string, modules string, compiler_arg string, tested_v bool, tested_deps bool, tools Tools, test_model bool, launch bool) ! {
+fn build(root string, modules string, compiler_arg string, imgui_revision string, tested_v bool, tested_deps bool, tools Tools, test_model bool, launch bool) ! {
 	example := os.join_path(root, 'examples', 'audio_playground')
 	pins := json2.decode[Pins](os.read_file(os.join_path(example, 'dependencies.json'))!)!
 	mut environment := os.environ()
@@ -243,7 +244,11 @@ fn build(root string, modules string, compiler_arg string, tested_v bool, tested
 	if !tested_deps {
 		revisions['audio'] = current_audio_revision()!
 	}
+	if imgui_revision != '' {
+		revisions['imgui'] = imgui_revision
+	}
 	println('antono2/audio revision: ${revisions['audio']}')
+	println('antono2/imgui revision: ${revisions['imgui']}')
 	for name, revision in revisions {
 		checkout('antono2/${name}', revision, os.join_path(antono2, name), environment)!
 	}
@@ -279,8 +284,10 @@ fn build(root string, modules string, compiler_arg string, tested_v bool, tested
 		else {}
 	}
 
-	args << ['-path', '${antono2}|@vlib|@vmodules', '-o', staging, example]
-	run(args, environment)!
+	args << ['-path', '${antono2}|@vlib|@vmodules']
+	mut app_args := args.clone()
+	app_args << ['-o', staging, example]
+	run(app_args, environment)!
 	replace_binary(staging, player)!
 	if os.user_os() == 'windows' {
 		copy_windows_runtime(imgui, native, tools.cc, directory)!
@@ -290,6 +297,12 @@ fn build(root string, modules string, compiler_arg string, tested_v bool, tested
 		run([player, '--help'], environment)!
 		run([compiler, '-gc', 'boehm', '-d', 'use_bundled_libgc', '-cc', tools.cc,
 			os.join_path(example, 'model', 'model_test.v')], environment)!
+		mut test_environment := environment.clone()
+		if os.user_os() == 'windows' {
+			test_environment['PATH'] = directory + os.path_delimiter + environment['PATH']
+		}
+		args << os.join_path(example, 'drawcompat', 'stroke_test.v')
+		run(args, test_environment)!
 	}
 	println('Built ${player}')
 	if launch {
@@ -305,6 +318,7 @@ fn run_cli(args []string) ! {
 	modules := parser.string('modules', 0, os.join_path(root, 'build', 'audio', 'modules'),
 		'module checkout root')
 	compiler := parser.string('compiler', 0, '', 'explicit compatibility compiler')
+	imgui_revision := parser.string('imgui-revision', 0, '', 'test an ImGui checkout by full commit SHA')
 	tested_v := parser.bool('tested-v', 0, false, 'build and use the cached tested V compiler')
 	tested_deps := parser.bool('tested-deps', 0, false, 'use the tested dependency revisions')
 	ci := parser.bool('ci', 0, false, 'use the hosted MinGW toolchain on Windows')
@@ -321,6 +335,10 @@ fn run_cli(args []string) ! {
 	if tested_v && compiler != '' {
 		return error('Choose either --tested-v or --compiler.')
 	}
+	if imgui_revision != ''
+		&& (imgui_revision.len != git_sha1_length || !imgui_revision.bytes().all(it.is_hex_digit())) {
+		return error('--imgui-revision requires a full 40-digit hexadecimal commit SHA.')
+	}
 	if ci && os.user_os() == 'windows' {
 		configure_ci_mingw()!
 	}
@@ -329,8 +347,11 @@ fn run_cli(args []string) ! {
 		println('Build prerequisites found. Running also requires a Vulkan-capable display and driver.')
 		return
 	}
-	build(root, os.abs_path(modules), compiler, tested_v, tested_deps, tools, test_model,
-		launch) or {
+	build(root, os.abs_path(modules), compiler, imgui_revision.to_lower(), tested_v, tested_deps,
+		tools, test_model, launch) or {
+		if imgui_revision != '' {
+			eprintln('To retry with the pinned ImGui revision, omit --imgui-revision.')
+		}
 		if !tested_deps {
 			eprintln('To retry with tested dependency revisions, rerun with --tested-deps.')
 		}
