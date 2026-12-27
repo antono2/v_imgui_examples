@@ -39,9 +39,9 @@ jobs:
           install-dependencies: false
       - name: Verify bundled chime against generated PCM
         run: v run scripts/generate_audio_chime.vsh --check
-      - name: Verify the tested compiler fallback
-        run: v run scripts/build_audio_playground.vsh --ci --test-model --tested-v
-      - name: Provision current upstream V on PATH
+      - name: Verify the tested compiler and dependency fallback
+        run: v run scripts/build_audio_playground.vsh --ci --test-model --tested-v --tested-deps
+      - name: Provision the tested upstream V snapshot on PATH
         uses: antono2/vulkan/.github/actions/setup-v@8274459cff5d2eabf87e7d00f67f867b6c527196
       - name: Build native audio, ImGui example and state tests with V on PATH
         run: v run scripts/build_audio_playground.vsh --ci --test-model

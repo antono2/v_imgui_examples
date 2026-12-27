@@ -24,14 +24,18 @@ Prerequisites:
   `--ci` selects the prefixed MinGW GCC/G++ executables and the `ar.exe`
   beside GCC.
 
-Pins are in [`dependencies.json`](../examples/audio_playground/dependencies.json).
+The builder resolves the public audio module's default branch (`main`) once
+per build and prints the exact revision it uses. The tested dependency
+revisions are in [`dependencies.json`](../examples/audio_playground/dependencies.json).
 CMake receives a headers-only Vulkan package; a Vulkan SDK is not needed to compile.
 The builder uses V from PATH and builds the native ImGui and miniaudio libraries.
 It uses Vulkan headers from the pinned binding. If your V is incompatible, run
-`v up` to update it or use the tested compiler in one command:
+`v up` to update it or add `--tested-v`. If an audio update breaks the build,
+add `--tested-deps` to select the tested audio revision. Run this command to build
+and launch with both fallbacks.
 
 ```sh
-v run scripts/build_audio_playground.vsh --tested-v --run
+v run scripts/build_audio_playground.vsh --tested-v --tested-deps --run
 ```
 
 The generated bindings are large: allow approximately 11 GiB RAM/swap for builds.
