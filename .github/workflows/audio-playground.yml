@@ -44,10 +44,12 @@ jobs:
         if: runner.os == 'Windows'
         uses: antono2/vulkan/.github/actions/setup-msvc@23ec75dc6015776f3012880148ca90e66f63010a
       - name: Read layout from the base headers
-        run: >-
-          v -cc ${{ matrix.cc }} -gc none -cflags "-Ibuild/abi-base/include"
-          run tests/desktop/imgui_145_native_layout.v
+        shell: bash
+        run: |
+          workspace="${GITHUB_WORKSPACE//\\//}"
+          v -cc ${{ matrix.cc }} -gc none -cflags "-I$workspace/build/abi-base/include" run tests/desktop/imgui_145_native_layout.v
       - name: Read layout from the pull request headers
-        run: >-
-          v -cc ${{ matrix.cc }} -gc none -cflags "-Ibuild/abi-candidate/include"
-          run tests/desktop/imgui_145_native_layout.v
+        shell: bash
+        run: |
+          workspace="${GITHUB_WORKSPACE//\\//}"
+          v -cc ${{ matrix.cc }} -gc none -cflags "-I$workspace/build/abi-candidate/include" run tests/desktop/imgui_145_native_layout.v
