@@ -1,6 +1,6 @@
 #!/usr/bin/env -S v run
 
-// Verify direct and transitive dependency revisions against the installed Git checkouts.
+// Verify direct and transitive release pins against the installed Git checkouts.
 // Companion variants may use an explicit suffix or an independently versioned tag.
 import os
 import v.vmod
@@ -20,12 +20,7 @@ fn check_module(root string, modules string, suffixes map[string]string, overrid
 		}
 		module_dir := os.join_path(modules, ...name.split('.'))
 		actual := os.execute('git -C ${os.quoted_path(module_dir)} rev-parse HEAD')
-		ref := if tag.len == 40 && tag.bytes().all(it.is_hex_digit()) {
-			tag
-		} else {
-			'refs/tags/${tag}^{commit}'
-		}
-		expected := os.exec(['git', '-C', module_dir, 'rev-parse', '--verify', ref])
+		expected := os.execute('git -C ${os.quoted_path(module_dir)} rev-parse ${os.quoted_path('refs/tags/' + tag + '^{commit}')}')
 		if actual.exit_code != 0 || expected.exit_code != 0 {
 			return error('Cannot verify installed ${name}@${tag}: ${actual.output}${expected.output}')
 		}

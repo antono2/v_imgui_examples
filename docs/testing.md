@@ -10,17 +10,14 @@ manual session for each release.
 
 ## Automated checks
 
-The docking preview checks use the exact ImGui #145 revision recorded as
-`imgui_preview` in `compatibility.json`. The desktop release pin stays in
-`v.mod` until the new ImGui release is available. The Android checks exercise
-the same preview commit, and the standard lane uses its existing standard tag.
+Desktop docking and Android use ImGui `v0.4.0` from `v.mod`. The standard
+desktop lanes use `v0.4.0-standard` from `compatibility.json`. Rebuild the
+examples and their native ImGui libraries together when upgrading.
+[Docking migration guide](https://github.com/antono2/imgui/blob/v0.4.0/docs/migrating-0.4.0.md)
 
 ```sh
-v run setup.vsh --install --imgui-preview --example widget_gallery
+v run setup.vsh --install --example widget_gallery
 ```
-
-Use an isolated module directory to keep the released build available while
-testing the preview. [ImGui migration guide](https://github.com/antono2/imgui/blob/a8228835ed1322ae7296a60dbee09719df3968da/docs/migrating-0.4.0.md)
 
 - Compile all desktop examples on Linux and Windows with pinned dependencies.
 - Compile and render the standard ImGui variant on Linux.
@@ -147,10 +144,10 @@ and resume state. Repeat with the final release APK and test portrait/landscape,
 visible system navigation bars and IME. Check TalkBack spoken navigation manually;
 provider action tests do not establish the quality of spoken announcements.
 
-The Android build uses the `imgui_android` commit from `compatibility.json`
-for ImGui's V build entry point. It defaults to
+The Android build uses the docking release tag from `v.mod` for ImGui's V
+build entry point. It defaults to
 `build/android-host/antono2/imgui`. Set `IMGUI_DIR` to reuse a checkout
-of that exact commit.
+at that tag.
 
 Install a JDK, CMake, Ninja and the Android SDK and NDK. CI uses JDK 17 and
 installs the Android packages with `v run scripts/android_ci.vsh install`.

@@ -19,10 +19,9 @@ const audio_default_branch = 'refs/heads/main'
 const git_sha1_length = 40
 
 struct Pins {
-	v             string
-	vc            string
-	modules       map[string]string
-	imgui_preview string
+	v       string
+	vc      string
+	modules map[string]string
 }
 
 struct Tools {
@@ -125,6 +124,18 @@ fn checkout(repository string, revision string, directory string, environment ma
 		return error('Dependency has local changes: ${directory}')
 	}
 	current := output(['git', '-C', directory, 'rev-parse', 'HEAD']) or { '' }
+	if revision.starts_with('refs/tags/') {
+		// Record the release ref locally so subsequent builds can reuse the checkout.
+		expected := output(['git', '-C', directory, 'rev-parse', '--verify', '${revision}^{commit}']) or { '' }
+		if expected == '' {
+			tag := revision.all_after('refs/tags/')
+			run(['git', '-C', directory, 'fetch', '--depth', '1', 'origin', 'tag', tag], environment)!
+		} else if expected == current {
+			return
+		}
+		run(['git', '-C', directory, 'checkout', '--quiet', '--detach', revision], environment)!
+		return
+	}
 	if current != revision {
 		run(['git', '-C', directory, 'fetch', '--depth', '1', 'origin', revision], environment)!
 		run(['git', '-C', directory, 'checkout', '--quiet', '--detach', 'FETCH_HEAD'], environment)!
@@ -244,9 +255,8 @@ fn build(root string, modules string, compiler_arg string, imgui_revision string
 	mut revisions := pins.modules.clone()
 	if !tested_deps {
 		revisions['audio'] = current_audio_revision()!
-		if pins.imgui_preview != '' {
-			revisions['imgui'] = pins.imgui_preview
-		}
+		release := output([@VEXE, 'run', os.join_path(root, 'scripts', 'imgui_release.vsh')])!
+		revisions['imgui'] = 'refs/tags/${release}'
 	}
 	if imgui_revision != '' {
 		revisions['imgui'] = imgui_revision

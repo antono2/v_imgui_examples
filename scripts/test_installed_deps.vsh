@@ -60,9 +60,6 @@ fn run() ! {
 	suffix := ['--tag-suffix', '${module_name}=-standard']
 	check(compiler, script, override, true, 'Verified ${module_name}@${independent_standard_tag}')!
 	check(compiler, script, suffix, true, 'Verified ${module_name}@${docking_tag}-standard')!
-	preview := os.exec(['git', '-C', module_dir, 'rev-parse', 'HEAD']).output.trim_space()
-	preview_override := ['--tag-override', '${module_name}=${preview}']
-	check(compiler, script, preview_override, true, 'Verified ${module_name}@${preview}')!
 	mut conflicting := suffix.clone()
 	conflicting << override
 	check(compiler, script, conflicting, false, 'repeated tag selection')!
@@ -71,7 +68,6 @@ fn run() ! {
 	check(compiler, script, unused, false, 'did not match a dependency')!
 	commit(module_dir, 'different head')!
 	check(compiler, script, override, false, 'does not match')!
-	check(compiler, script, preview_override, false, 'does not match')!
 	println('Installed dependency fixture passed release selection and refusal checks.')
 }
 

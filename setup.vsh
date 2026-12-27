@@ -127,7 +127,6 @@ fn guided_main() ! {
 	mut example := 'glfw_vulkan'
 	interactive := os.args.len == 1
 	mut launch := false
-	mut imgui_preview := os.getenv('ANTONO2_IMGUI_PREVIEW') == '1'
 	if interactive {
 		println('V ImGui examples\n\n1. Widget gallery — controls, tables and popups (default)\n2. ImPlot dashboard — interactive plots\n3. GLFW/Vulkan — windows and backend demonstration\n4. Android touch and text — device app\n5. Audio playground — spatial sound and native controls\nQ. Quit\n')
 		choice := (ask('Choose an example [1]: ')!).to_lower()
@@ -163,13 +162,11 @@ fn guided_main() ! {
 			mode = arg
 		} else if arg == '--run' {
 			launch = true
-		} else if arg == '--imgui-preview' {
-			imgui_preview = true
 		} else if arg == '--example' && index + 1 < os.args.len {
 			index++
 			example = os.args[index]
 		} else if arg in ['-h', '--help'] {
-			println('Usage: ./setup.vsh [--install|--check|--build-only] [--run] [--imgui-preview] [--example glfw_vulkan|widget_gallery|implot_dashboard|android_touch|audio_playground]\nOn Windows: v run setup.vsh with the same options.\nNo arguments: guided setup, build and launch. Explicit flags skip menus; system installers may request administrator authorization. --check makes no changes.')
+			println('Usage: ./setup.vsh [--install|--check|--build-only] [--run] [--example glfw_vulkan|widget_gallery|implot_dashboard|android_touch|audio_playground]\nOn Windows: v run setup.vsh with the same options.\nNo arguments: guided setup, build and launch. Explicit flags skip menus; system installers may request administrator authorization. --check makes no changes.')
 			return
 		} else {
 			eprintln('Unknown or incomplete option: ${arg}')
@@ -190,11 +187,7 @@ fn guided_main() ! {
 		}
 		flags := if mode == '--check' {
 			' --check'
-		} else if launch {
-			' --run'
-		} else {
-			''
-		}
+		} else if launch { ' --run' } else { '' }
 		run('${os.quoted_path(@VEXE)} run ${os.quoted_path(os.join_path(project_dir, 'scripts', 'build_audio_playground.vsh'))}${flags}')!
 		return
 	}
@@ -210,19 +203,11 @@ fn guided_main() ! {
 	}
 	os.setenv('VMODULES', module_dir, true)
 	imgui_root := os.join_path(module_dir, 'antono2', 'imgui')
-	mut pin_args := [@VEXE, 'run']
-	if imgui_preview {
-		pin_args << [os.join_path(project_dir, 'scripts', 'compatibility.vsh'), '--imgui-preview',
-			'--get', 'module_imgui']
-	} else {
-		pin_args << os.join_path(project_dir, 'scripts', 'imgui_release.vsh')
-	}
-	pin := os.exec(pin_args)
+	pin := os.execute('${os.quoted_path(@VEXE)} run ${os.quoted_path(os.join_path(project_dir, 'scripts', 'imgui_release.vsh'))}')
 	if pin.exit_code != 0 {
-		return error('Cannot resolve the ImGui revision: ${pin.output}')
+		return error('Cannot read ImGui release from v.mod: ${pin.output}')
 	}
-	imgui_revision := pin.output.trim_space()
-	imgui_ref := if imgui_preview { imgui_revision } else { 'refs/tags/' + imgui_revision }
+	tag := pin.output.trim_space()
 	mut example_binary := os.join_path(project_dir, 'build', example)
 	$if windows {
 		example_binary = os.join_path(imgui_root, 'build', 'windows-demo', example + '.exe')
@@ -265,9 +250,6 @@ fn guided_main() ! {
 			return
 		}
 		os.setenv('IMGUI_DIR', imgui_root, true)
-		if imgui_preview {
-			os.setenv('ANTONO2_IMGUI_PREVIEW', '1', true)
-		}
 		os.setenv('VIMGUI_ANDROID_APPLICATION_UI', '1', true)
 		run('bash ${os.quoted_path(os.join_path(project_dir, 'scripts', 'build_android.sh'))} ${if launch {
 			'run'
@@ -302,15 +284,14 @@ fn guided_main() ! {
 		if status.exit_code != 0 || status.output.trim_space() != '' {
 			return error('ImGui dependency checkout contains changes; commit them or use a fresh VMODULES directory')
 		}
-		tag_option := if imgui_preview { '' } else { 'tag ' }
-		run('git -C ${os.quoted_path(imgui_root)} fetch origin ${tag_option}${os.quoted_path(imgui_revision)}')!
-		run('git -C ${os.quoted_path(imgui_root)} checkout --detach ${os.quoted_path(imgui_ref)}')!
+		run('git -C ${os.quoted_path(imgui_root)} fetch origin tag ${os.quoted_path(tag)}') or { return err }
+		run('git -C ${os.quoted_path(imgui_root)} checkout --detach ${os.quoted_path('refs/tags/' + tag)}') or { return err }
 	}
-	expected := os.exec(['git', '-C', imgui_root, 'rev-parse', '--verify', imgui_ref + '^{commit}'])
+	expected := os.execute('git -C ${os.quoted_path(imgui_root)} rev-parse ${os.quoted_path('refs/tags/' + tag + '^{commit}')}')
 	current := os.execute('git -C ${os.quoted_path(imgui_root)} rev-parse HEAD')
 	if expected.exit_code != 0 || current.exit_code != 0
 		|| current.output.trim_space() != expected.output.trim_space() {
-		return error('ImGui must match ${imgui_revision}. Use --install with a clean dependency checkout.')
+		return error('ImGui must match ${tag} from v.mod; run --install with a clean dependency checkout')
 	}
 	imgui_setup := os.join_path(imgui_root, 'setup.vsh')
 	if !os.is_file(imgui_setup) {
