@@ -297,12 +297,12 @@ fn build(root string, modules string, compiler_arg string, imgui_revision string
 		run([player, '--help'], environment)!
 		run([compiler, '-gc', 'boehm', '-d', 'use_bundled_libgc', '-cc', tools.cc,
 			os.join_path(example, 'model', 'model_test.v')], environment)!
-		mut test_environment := environment.clone()
-		if os.user_os() == 'windows' {
-			test_environment['PATH'] = directory + os.path_delimiter + environment['PATH']
-		}
-		args << os.join_path(example, 'drawcompat', 'stroke_test.v')
-		run(args, test_environment)!
+		// Run beside the example so the test can load the same native libraries.
+		stroke_test := os.join_path(directory, 'audio_stroke_test' + suffix)
+		args << ['-skip-running', '-o', stroke_test,
+			os.join_path(example, 'drawcompat', 'stroke_test.v')]
+		run(args, environment)!
+		run([stroke_test], environment)!
 	}
 	println('Built ${player}')
 	if launch {
