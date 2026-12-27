@@ -265,6 +265,9 @@ fn guided_main() ! {
 			return
 		}
 		os.setenv('IMGUI_DIR', imgui_root, true)
+		if imgui_preview {
+			os.setenv('ANTONO2_IMGUI_PREVIEW', '1', true)
+		}
 		os.setenv('VIMGUI_ANDROID_APPLICATION_UI', '1', true)
 		run('bash ${os.quoted_path(os.join_path(project_dir, 'scripts', 'build_android.sh'))} ${if launch {
 			'run'

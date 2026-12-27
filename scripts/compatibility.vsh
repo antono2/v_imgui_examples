@@ -115,6 +115,7 @@ fn resolve(root string, options Profile) !map[string]string {
 		outputs['module_imgui'] = outputs['imgui_preview'] or {
 			return error('Docking preview requires an imgui_preview commit')
 		}
+		outputs['imgui_android'] = outputs['module_imgui']
 	}
 	if options.compiler == 'v3' {
 		for key in ['v', 'vc'] {
@@ -158,7 +159,9 @@ fn self_test(root string) ! {
 	assert linux['vc'] == (windows['linux_vc'] or { windows['vc'] })
 	standard := resolve(root, platform: 'linux', variant: 'standard', compiler: 'v3')!
 	assert standard['module_imgui'] == linux['imgui_standard']
-	assert resolve(root, platform: 'linux', preview: true)!['module_imgui'] == linux['imgui_preview']
+	preview := resolve(root, platform: 'linux', preview: true)!
+	assert preview['module_imgui'] == linux['imgui_preview']
+	assert preview['imgui_android'] == preview['module_imgui']
 	assert resolve(root, platform: 'linux', variant: 'standard', preview: true)!['module_imgui'] == linux['imgui_standard']
 	assert standard['v'] == linux['v3_v'] && standard['vc'] == linux['v3_vc']
 	work := os.join_path(os.temp_dir(), 'imgui-compat-' + rand.uuid_v4())
