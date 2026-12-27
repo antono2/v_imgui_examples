@@ -127,7 +127,7 @@ fn guided_main() ! {
 	mut example := 'glfw_vulkan'
 	interactive := os.args.len == 1
 	mut launch := false
-	mut imgui_preview := false
+	mut imgui_preview := os.getenv('ANTONO2_IMGUI_PREVIEW') == '1'
 	if interactive {
 		println('V ImGui examples\n\n1. Widget gallery — controls, tables and popups (default)\n2. ImPlot dashboard — interactive plots\n3. GLFW/Vulkan — windows and backend demonstration\n4. Android touch and text — device app\n5. Audio playground — spatial sound and native controls\nQ. Quit\n')
 		choice := (ask('Choose an example [1]: ')!).to_lower()
