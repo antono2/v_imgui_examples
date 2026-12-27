@@ -82,6 +82,9 @@ accessibility libraries must not mask that path by exposing Xlib globally.
 Run `v run tests/desktop/shortcuts.vsh binary-dir --raw-gallery` for keyboard checks
 of source builds, or omit `--raw-gallery` for accessible release builds. The
 check uses its own Xvfb display with Openbox, xdotool, xprop and wmctrl.
+The raw gallery check uses a displaced saved layout. It locates the Name field
+and popup button from their live bounds and waits for each control to acknowledge
+the interaction before pressing Escape.
 It also checks that the display mode is unchanged and enables Vulkan validation
 while toggling fullscreen. These keyboard checks were verified locally on Linux.
 
