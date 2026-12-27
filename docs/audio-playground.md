@@ -31,8 +31,8 @@ CMake receives a headers-only Vulkan package; a Vulkan SDK is not needed to comp
 The builder uses V from PATH and builds the native ImGui and miniaudio libraries.
 It uses Vulkan headers from the pinned binding. If your V is incompatible, run
 `v up` to update it or add `--tested-v`. If an audio update breaks the build,
-add `--tested-deps` to select the tested audio revision. To build and launch with
-both fallbacks:
+add `--tested-deps` to select the tested audio revision. Run this command to build
+and launch with both fallbacks.
 
 ```sh
 v run scripts/build_audio_playground.vsh --tested-v --tested-deps --run
