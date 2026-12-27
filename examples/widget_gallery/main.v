@@ -20,10 +20,13 @@ mut:
 	large_text             bool
 	selected_file          u64
 	clipboard_status       string
+	shortcut_probe         GalleryShortcutProbe
 }
 
 fn main() {
-	mut gallery := Gallery{}
+	mut gallery := Gallery{
+		shortcut_probe: new_gallery_shortcut_probe()
+	}
 	// The accessible gallery owns the viewport and renders behind the main dockspace.
 	dockspace := $if release_accessibility ? { false } $else { true }
 	glfw_vulkan.run(glfw_vulkan.Options{
@@ -63,6 +66,7 @@ fn draw_auxiliary(mut state Gallery) {
 fn draw_widgets(mut app glfw_vulkan.App, mut state Gallery) {
 	imgui.text_unformatted(c'Each widget edits persistent V state.', unsafe { nil })
 	imgui.input_text(c'Name', &state.name[0], usize(state.name.len), 0, unsafe { nil }, unsafe { nil })
+	state.shortcut_probe.observe_name()
 	imgui.checkbox(c'Enabled', &state.enabled)
 	imgui.slider_float(c'Amount', &state.amount, 0, 1, c'%.2f', 0)
 	imgui.progress_bar(state.amount, imgui.ImVec2{ x: -1 }, c'Slider value')
@@ -80,11 +84,14 @@ fn draw_widgets(mut app glfw_vulkan.App, mut state Gallery) {
 	count := 'Count: ${state.count}'
 	imgui.text_unformatted(count.str, unsafe { nil })
 	if imgui.button(c'Open popup', imgui.ImVec2{}) { imgui.open_popup_str(c'Example popup', 0) }
-	if imgui.begin_popup(c'Example popup', 0) {
+	state.shortcut_probe.observe_popup_button()
+	popup_open := imgui.begin_popup(c'Example popup', 0)
+	if popup_open {
 		imgui.text_unformatted(c'Popups open from an event and keep their own visibility.', unsafe { nil })
 		if imgui.button(c'Close popup', imgui.ImVec2{}) { imgui.close_current_popup() }
 		imgui.end_popup()
 	}
+	state.shortcut_probe.publish(state.name[0] != 0, popup_open)
 	imgui.separator()
 	flags := imgui.TableFlags(int(imgui.TableFlags_.borders) | int(imgui.TableFlags_.row_bg) | int(imgui.TableFlags_.resizable))
 	if imgui.begin_table(c'Widgets', 2, flags, imgui.ImVec2{}, 0) {

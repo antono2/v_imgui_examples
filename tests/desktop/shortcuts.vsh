@@ -1,5 +1,7 @@
 // Exercise desktop keyboard shortcuts using a dedicated X11 server.
+import json2
 import os
+import rand
 import strconv
 import time
 
@@ -14,6 +16,8 @@ const poll_interval = 50 * time.millisecond
 const key_hold_time = 600 * time.millisecond
 const focus_settle_time = 300 * time.millisecond
 const transition_settle_time = 200 * time.millisecond
+const gallery_saved_x = 350
+const gallery_saved_y = 260
 const examples = ['glfw_vulkan', 'widget_gallery', 'implot_dashboard']
 const usage = 'Usage: v run tests/desktop/shortcuts.vsh BINARY_DIRECTORY [--raw-gallery]'
 
@@ -22,6 +26,22 @@ struct Geometry {
 	y      int
 	width  int
 	height int
+}
+
+struct GalleryTarget {
+	x       f64
+	y       f64
+	width   f64
+	height  f64
+	visible bool
+	active  bool
+}
+
+struct GallerySnapshot {
+	name          GalleryTarget
+	popup_button  GalleryTarget
+	name_has_text bool
+	popup_open    bool
 }
 
 struct TestApp {
@@ -193,9 +213,11 @@ fn start_example(name string, root string, logs string, wm_pid int) !TestApp {
 			eprintln(call(['xwininfo', '-root', '-tree']).output)
 			return error('Failed to open ${name}. See ${path}')
 		}
-		window := call(['xdotool', 'search', '--onlyvisible', '--pid', child.pid.str(), '--name',
-			'^V ImGui:']).output.trim_space().split_into_lines()
-		if window.len > 0 && window[0].bytes().all(it.is_digit()) {
+		result := call(['xdotool', 'search', '--all', '--onlyvisible', '--pid', child.pid.str(),
+			'--name', '^V ImGui:'])
+		window := result.output.trim_space().split_into_lines()
+		if result.exit_code == 0 && window.len == 1 && window[0] != ''
+			&& window[0].bytes().all(it.is_digit()) {
 			app.window = window[0]
 			command('xdotool', 'windowactivate', '--sync', app.window) or {
 				eprintln(call(['xprop', '-id', app.window, '_NET_WM_STATE']).output)
@@ -289,26 +311,89 @@ fn maximized_test(root string, logs string, wm_pid int) ! {
 	println('PASS: Fullscreen preserves maximized state and normal restore bounds')
 }
 
-fn raw_gallery_test(root string, logs string, wm_pid int) ! {
-	// The raw gallery uses a fixed initial layout. Positions identify the text field and popup.
-	cases := {
-		'editing': ['200', '113']
-		'a popup': ['100', '252']
+fn (mut app TestApp) wait_gallery(report string, label string, ready fn (GallerySnapshot) bool) !GallerySnapshot {
+	timer := time.new_stopwatch()
+	mut observed := ''
+	for timer.elapsed() < state_timeout {
+		app.record()!
+		if !app.process.is_alive() {
+			return error('The gallery exited while waiting for ${label}. See ${app.path}')
+		}
+		if value := os.read_file(report) {
+			observed = value
+			snapshot := json2.decode[GallerySnapshot](value)!
+			if ready(snapshot) {
+				return snapshot
+			}
+		}
+		time.sleep(poll_interval)
 	}
-	for target, point in cases {
+	return error('Timed out waiting for ${label}. Last gallery state: ${observed}')
+}
+
+fn (mut app TestApp) click_gallery_target(report string, name_field bool) ! {
+	initial := app.wait_gallery(report, 'visible gallery controls', fn (state GallerySnapshot) bool {
+		return state.name.visible && state.popup_button.visible
+	})!
+	target := if name_field { initial.name } else { initial.popup_button }
+	if target.x < gallery_saved_x || target.y < gallery_saved_y {
+		return error('The gallery did not load the displaced test layout: ${target}')
+	}
+	if target.width <= 0 || target.height <= 0 {
+		return error('Invalid gallery target bounds: ${target}')
+	}
+	command('xdotool', 'mousemove', '--window', app.window,
+		int(target.x + target.width / 2).str(), int(target.y + target.height / 2).str())!
+	command('xdotool', 'mousedown', '1')!
+	// Acknowledge the native press before releasing it, including on slow software renders.
+	app.wait_gallery(report, 'gallery control press', fn [name_field] (state GallerySnapshot) bool {
+		return if name_field { state.name.active } else { state.popup_button.active }
+	}) or {
+		command('xdotool', 'mouseup', '1') or {}
+		return err
+	}
+	command('xdotool', 'mouseup', '1')!
+}
+
+fn raw_gallery_test(root string, logs string, wm_pid int) ! {
+	original_directory := os.getwd()
+	scratch := os.join_path(os.temp_dir(), 'widget-gallery-shortcuts-' + rand.uuid_v4())
+	os.mkdir(scratch, mode: 0o700)!
+	defer {
+		os.unsetenv('VIMGUI_GALLERY_SHORTCUT_REPORT')
+		os.chdir(original_directory) or {}
+		os.rmdir_all(scratch) or {}
+	}
+	for target in ['editing', 'a popup'] {
+		scene := os.join_path(scratch, target)
+		os.mkdir(scene)!
+		os.chdir(scene)!
+		// Exercise a saved layout with the gallery displaced from its default position.
+		os.write_file('imgui.ini', '[Window][Widget gallery]\nPos=${gallery_saved_x},${gallery_saved_y}\nSize=640,620\nCollapsed=0\n')!
+		report := os.join_path(scene, 'gallery-state.json')
+		os.setenv('VIMGUI_GALLERY_SHORTCUT_REPORT', report, true)
 		mut app := start_example('widget_gallery', root, logs, wm_pid)!
 		defer { app.close() }
-		command('xdotool', 'mousemove', '--window', app.window, point[0], point[1], 'click', '1')!
-		if target == 'editing' {
+		name_field := target == 'editing'
+		app.click_gallery_target(report, name_field)!
+		if name_field {
 			command('xdotool', 'type', '--clearmodifiers', 'Escape cancels this edit')!
+			app.wait_gallery(report, 'active text edit', fn (state GallerySnapshot) bool {
+				return state.name.active && state.name_has_text
+			})!
 		} else {
-			time.sleep(transition_settle_time)
+			app.wait_gallery(report, 'open popup', fn (state GallerySnapshot) bool {
+				return state.popup_open
+			})!
 		}
 		command('xdotool', 'key', 'Escape')!
-		time.sleep(transition_settle_time)
-		if !app.process.is_alive() {
-			return error('Escape quit the gallery while ${target} was active')
-		}
+		app.wait_gallery(report, 'Escape dismissing ${target}', fn [name_field] (state GallerySnapshot) bool {
+			return if name_field {
+				!state.name.active && !state.name_has_text
+			} else {
+				!state.popup_open
+			}
+		})!
 		app.quit()!
 		println('PASS: Escape dismisses ${target} before quitting')
 	}
@@ -338,6 +423,7 @@ fn run(args []string) ! {
 	os.setenv('VK_INSTANCE_LAYERS', 'VK_LAYER_KHRONOS_validation', true)
 	os.unsetenv('WAYLAND_DISPLAY')
 	os.unsetenv('VIMGUI_SMOKE_FRAMES')
+	os.unsetenv('VIMGUI_GALLERY_SHORTCUT_REPORT')
 	os.setenv('XDG_SESSION_TYPE', 'x11', true)
 	mut server := start_display()!
 	defer { stop(mut server) }
