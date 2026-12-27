@@ -15,6 +15,7 @@ const native_build_jobs = '2'
 const windows_bootstrap_stack_bytes = 32 * 1024 * 1024
 const ci_mingw_gcc = 'x86_64-w64-mingw32-gcc.exe'
 const ci_mingw_gxx = 'x86_64-w64-mingw32-g++.exe'
+const audio_default_branch = 'refs/heads/main'
 
 struct Pins {
 	v       string
@@ -98,6 +99,15 @@ fn output(argv []string) !string {
 		return error('${argv[0]} exited with status ${result.exit_code}\n${result.output}')
 	}
 	return result.output.trim_space()
+}
+
+fn current_audio_revision() !string {
+	head := output(['git', 'ls-remote', '--exit-code', 'https://github.com/antono2/audio.git',
+		audio_default_branch])!.split('\t')
+	if head.len != 2 || head[1] != audio_default_branch {
+		return error('Git did not return the audio default branch.')
+	}
+	return head[0]
 }
 
 fn checkout(repository string, revision string, directory string, environment map[string]string) ! {
@@ -219,7 +229,7 @@ fn copy_windows_runtime(imgui string, native string, cc string, destination stri
 	}
 }
 
-fn build(root string, modules string, compiler_arg string, tested_v bool, tools Tools, test_model bool, launch bool) ! {
+fn build(root string, modules string, compiler_arg string, tested_v bool, tested_deps bool, tools Tools, test_model bool, launch bool) ! {
 	example := os.join_path(root, 'examples', 'audio_playground')
 	pins := json2.decode[Pins](os.read_file(os.join_path(example, 'dependencies.json'))!)!
 	mut environment := os.environ()
@@ -229,7 +239,12 @@ fn build(root string, modules string, compiler_arg string, tested_v bool, tools 
 	// A V script inherits its launcher's VEXE. Use the selected compiler's own vlib.
 	environment.delete('VEXE')
 	antono2 := os.join_path(modules, 'antono2')
-	for name, revision in pins.modules {
+	mut revisions := pins.modules.clone()
+	if !tested_deps {
+		revisions['audio'] = current_audio_revision()!
+	}
+	println('antono2/audio revision: ${revisions['audio']}')
+	for name, revision in revisions {
 		checkout('antono2/${name}', revision, os.join_path(antono2, name), environment)!
 	}
 	imgui := os.join_path(antono2, 'imgui')
@@ -285,12 +300,13 @@ fn build(root string, modules string, compiler_arg string, tested_v bool, tools 
 fn run_cli(args []string) ! {
 	mut parser := flag.new_flag_parser(args)
 	parser.application('build_audio_playground')
-	parser.description('Build the audio example with isolated pinned dependencies.')
+	parser.description('Build the audio example with isolated dependencies.')
 	root := os.dir(@DIR)
 	modules := parser.string('modules', 0, os.join_path(root, 'build', 'audio', 'modules'),
 		'module checkout root')
 	compiler := parser.string('compiler', 0, '', 'explicit compatibility compiler')
 	tested_v := parser.bool('tested-v', 0, false, 'build and use the cached tested V compiler')
+	tested_deps := parser.bool('tested-deps', 0, false, 'use the tested dependency revisions')
 	ci := parser.bool('ci', 0, false, 'use the hosted MinGW toolchain on Windows')
 	check := parser.bool('check', 0, false, 'check local prerequisites without downloads')
 	launch := parser.bool('run', 0, false, 'launch the finished example')
@@ -313,7 +329,11 @@ fn run_cli(args []string) ! {
 		println('Build prerequisites found. Running also requires a Vulkan-capable display and driver.')
 		return
 	}
-	build(root, os.abs_path(modules), compiler, tested_v, tools, test_model, launch) or {
+	build(root, os.abs_path(modules), compiler, tested_v, tested_deps, tools, test_model,
+		launch) or {
+		if !tested_deps {
+			eprintln('To retry with tested dependency revisions, rerun with --tested-deps.')
+		}
 		if !tested_v && compiler == '' {
 			eprintln('If V is incompatible, update it with v up or rerun this command with --tested-v.')
 		}
