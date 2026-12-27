@@ -20,7 +20,7 @@ v run setup.vsh --install --imgui-preview --example widget_gallery
 ```
 
 Use an isolated module directory to keep the released build available while
-testing the preview. [ImGui migration guide](https://github.com/antono2/imgui/blob/8899b956d592eb0c6987880344b7da4b71456eb5/docs/migrating-0.4.0.md)
+testing the preview. [ImGui migration guide](https://github.com/antono2/imgui/blob/a8228835ed1322ae7296a60dbee09719df3968da/docs/migrating-0.4.0.md)
 
 - Compile all desktop examples on Linux and Windows with pinned dependencies.
 - Compile and render the standard ImGui variant on Linux.
