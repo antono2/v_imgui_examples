@@ -19,9 +19,10 @@ const audio_default_branch = 'refs/heads/main'
 const git_sha1_length = 40
 
 struct Pins {
-	v       string
-	vc      string
-	modules map[string]string
+	v             string
+	vc            string
+	modules       map[string]string
+	imgui_preview string
 }
 
 struct Tools {
@@ -243,6 +244,9 @@ fn build(root string, modules string, compiler_arg string, imgui_revision string
 	mut revisions := pins.modules.clone()
 	if !tested_deps {
 		revisions['audio'] = current_audio_revision()!
+		if pins.imgui_preview != '' {
+			revisions['imgui'] = pins.imgui_preview
+		}
 	}
 	if imgui_revision != '' {
 		revisions['imgui'] = imgui_revision
@@ -350,7 +354,7 @@ fn run_cli(args []string) ! {
 	build(root, os.abs_path(modules), compiler, imgui_revision.to_lower(), tested_v, tested_deps,
 		tools, test_model, launch) or {
 		if imgui_revision != '' {
-			eprintln('To retry with the pinned ImGui revision, omit --imgui-revision.')
+			eprintln('To retry with the tested ImGui revision, omit --imgui-revision and add --tested-deps.')
 		}
 		if !tested_deps {
 			eprintln('To retry with tested dependency revisions, rerun with --tested-deps.')

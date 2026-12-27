@@ -15,6 +15,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  ANTONO2_IMGUI_PREVIEW: '1'
+  V_C_ERROR_BUG_REPORT_DISABLED: '1'
+
 jobs:
   ubuntu24:
     runs-on: ubuntu-24.04
@@ -76,7 +80,7 @@ jobs:
           echo "$GITHUB_WORKSPACE/toolchain/v" >> "$GITHUB_PATH"
       - name: Verify the declared dependency graph
         shell: bash
-        run: v run source/demo/scripts/check_installed_deps.vsh
+        run: v run source/demo/scripts/check_installed_deps.vsh --tag-override "antono2.imgui=${{ steps.compat.outputs.module_imgui }}"
       - name: Install native dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential cmake libglfw3-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libvulkan-dev libvulkan-volk-dev pkg-config mesa-vulkan-drivers vulkan-validationlayers xvfb openbox xdotool x11-utils x11-xserver-utils wmctrl gdb
       - name: Build native ImGui library
@@ -185,7 +189,7 @@ jobs:
           "$env:GITHUB_WORKSPACE\toolchain\v" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Verify the declared dependency graph
         shell: bash
-        run: v run source/demo/scripts/check_installed_deps.vsh
+        run: v run source/demo/scripts/check_installed_deps.vsh --tag-override "antono2.imgui=${{ steps.compat.outputs.module_imgui }}"
       - name: Install Vulkan SDK, SwiftShader and matching Volk
         uses: antono2/vulkan/.github/actions/setup-vulkan-ci@23ec75dc6015776f3012880148ca90e66f63010a
         with:
@@ -262,7 +266,7 @@ jobs:
           echo "$GITHUB_WORKSPACE/toolchain/v" >> "$GITHUB_PATH"
       - name: Verify the declared dependency graph
         shell: bash
-        run: v run source/demo/scripts/check_installed_deps.vsh
+        run: v run source/demo/scripts/check_installed_deps.vsh --tag-override "antono2.imgui=${{ steps.compat.outputs.module_imgui }}"
       - name: Check desktop examples with V3
         run: v run source/demo/scripts/build_desktop.vsh --check -new-compiler -path "$VMODULES/antono2|@vlib|@vmodules"
 

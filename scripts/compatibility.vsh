@@ -5,7 +5,7 @@ import rand
 import x.json2
 
 const immutable_fields = ['v', 'vc', 'tcc', 'linux_vc', 'linux_tcc', 'headers', 'volk', 'v3_v',
-	'v3_vc', 'imgui_android']
+	'v3_vc', 'imgui_android', 'imgui_preview']
 const required_fields = ['v', 'vc', 'modules', 'glfw', 'ci_sdk', 'ci_runtime']
 
 @[params]
@@ -14,6 +14,7 @@ pub:
 	platform string
 	variant  string = 'docking'
 	compiler string = 'stable'
+	preview  bool
 }
 
 fn name_is_safe(name string) bool {
@@ -23,6 +24,10 @@ fn name_is_safe(name string) bool {
 fn release_is_valid(version string) bool {
 	parts := version.split('.')
 	return parts.len == 3 && parts.all(it != '' && it.bytes().all(it.is_digit()))
+}
+
+fn is_commit(ref string) bool {
+	return ref.len == 40 && ref.bytes().all(it.is_digit() || (it >= `a` && it <= `f`))
 }
 
 fn pin_value(pins map[string]json2.Any, key string) string {
@@ -58,7 +63,7 @@ fn resolve(root string, options Profile) !map[string]string {
 	for key in immutable_fields {
 		if key in pins {
 			commit := pin_value(pins, key)
-			if commit.len != 40 || !commit.bytes().all(it.is_digit() || (it >= `a` && it <= `f`)) {
+			if !is_commit(commit) {
 				return error('${key} must be an immutable Git commit')
 			}
 		}
@@ -106,6 +111,10 @@ fn resolve(root string, options Profile) !map[string]string {
 			return error('imgui_standard must be an exact standard release tag')
 		}
 		outputs['module_imgui'] = tag
+	} else if options.preview {
+		outputs['module_imgui'] = outputs['imgui_preview'] or {
+			return error('Docking preview requires an imgui_preview commit')
+		}
 	}
 	if options.compiler == 'v3' {
 		for key in ['v', 'vc'] {
@@ -135,7 +144,8 @@ fn verify_modules(outputs map[string]string, modules string) ! {
 		}
 		name := key['module_'.len..]
 		checkout := os.join_path(modules, 'antono2', name)
-		if revision(checkout, 'HEAD')! != revision(checkout, 'refs/tags/${tag}^{commit}')! {
+		ref := if is_commit(tag) { tag } else { 'refs/tags/${tag}^{commit}' }
+		if revision(checkout, 'HEAD')! != revision(checkout, ref)! {
 			return error('Installed ${name} does not match ${tag}: ${checkout}')
 		}
 	}
@@ -148,6 +158,8 @@ fn self_test(root string) ! {
 	assert linux['vc'] == (windows['linux_vc'] or { windows['vc'] })
 	standard := resolve(root, platform: 'linux', variant: 'standard', compiler: 'v3')!
 	assert standard['module_imgui'] == linux['imgui_standard']
+	assert resolve(root, platform: 'linux', preview: true)!['module_imgui'] == linux['imgui_preview']
+	assert resolve(root, platform: 'linux', variant: 'standard', preview: true)!['module_imgui'] == linux['imgui_standard']
 	assert standard['v'] == linux['v3_v'] && standard['vc'] == linux['v3_vc']
 	work := os.join_path(os.temp_dir(), 'imgui-compat-' + rand.uuid_v4())
 	os.mkdir(work)!
@@ -194,6 +206,8 @@ fn run(args []string) ! {
 	platform := parser.string('platform', 0, '', 'windows or linux, defaults to the current host')
 	variant := parser.string('variant', 0, 'docking', 'docking or standard')
 	compiler := parser.string('compiler', 0, 'stable', 'stable or v3')
+	preview := parser.bool('imgui-preview', 0, os.getenv('ANTONO2_IMGUI_PREVIEW') == '1',
+		'use the exact docking preview commit')
 	output_path := parser.string('github-output', 0, '', 'append pins to this GitHub output file')
 	key := parser.string('get', 0, '', 'print a single pin')
 	modules := parser.string('modules', 0, '', 'verify module checkouts')
@@ -210,7 +224,12 @@ fn run(args []string) ! {
 		self_test(root)!
 		return
 	}
-	outputs := resolve(root, platform: platform, variant: variant, compiler: compiler)!
+	outputs := resolve(root,
+		platform: platform
+		variant:  variant
+		compiler: compiler
+		preview:  preview
+	)!
 	if modules != '' {
 		verify_modules(outputs, modules)!
 	}

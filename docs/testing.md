@@ -10,6 +10,18 @@ manual session for each release.
 
 ## Automated checks
 
+The docking preview checks use the exact ImGui #145 revision recorded as
+`imgui_preview` in `compatibility.json`. The desktop release pin stays in
+`v.mod` until the new ImGui release is available. The Android checks exercise
+the same preview commit, and the standard lane uses its existing standard tag.
+
+```sh
+v run setup.vsh --install --imgui-preview --example widget_gallery
+```
+
+Use an isolated module directory to keep the released build available while
+testing the preview. [ImGui migration guide](https://github.com/antono2/imgui/blob/8899b956d592eb0c6987880344b7da4b71456eb5/docs/migrating-0.4.0.md)
+
 - Compile all desktop examples on Linux and Windows with pinned dependencies.
 - Compile and render the standard ImGui variant on Linux.
 - Render with Lavapipe, Xvfb and Vulkan validation; reject errors and require clean shutdown.

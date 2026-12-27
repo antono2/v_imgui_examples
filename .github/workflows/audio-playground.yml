@@ -43,8 +43,8 @@ jobs:
         run: v run scripts/build_audio_playground.vsh --ci --test-model --tested-v --tested-deps
       - name: Provision the tested upstream V snapshot on PATH
         uses: antono2/vulkan/.github/actions/setup-v@8274459cff5d2eabf87e7d00f67f867b6c527196
-      - name: Build native audio, ImGui example and state tests with V on PATH
-        run: v run scripts/build_audio_playground.vsh --ci --test-model
+      - name: Test the Audio Playground with the docking preview
+        run: v run scripts/build_audio_playground.vsh --ci --test-model --modules build/audio/preview-modules
       - name: Stable action geometry and frame-synchronized native input
         if: runner.os == 'Linux'
         run: build/audio/toolchain/v/v-audio -cc cc -gc none run tests/desktop/audio_input_geometry.vsh
