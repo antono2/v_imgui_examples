@@ -2,6 +2,7 @@
 module main
 
 import antono2.imgui
+import examples.audio_playground.drawcompat
 import examples.audio_playground.model
 import math
 
@@ -201,17 +202,17 @@ fn (mut d Demo) draw_field(compact bool) {
 	imgui.im_draw_list_add_rect_filled(draw, vec(r.x, r.y), vec(r.x + r.w, r.y + r.h), ink(24, 40, 52), 5 * d.scale, 0)
 	for tick in 0 .. 7 {
 		x, y := r.x + r.w * f32(tick) / 6, r.y + r.h * f32(tick) / 6
-		imgui.im_draw_list_add_line(draw, vec(x, r.y), vec(x, r.y + r.h), ink(39, 60, 73), d.scale)
-		imgui.im_draw_list_add_line(draw, vec(r.x, y), vec(r.x + r.w, y), ink(39, 60, 73), d.scale)
+		drawcompat.line(draw, vec(x, r.y), vec(x, r.y + r.h), ink(39, 60, 73), d.scale)
+		drawcompat.line(draw, vec(r.x, y), vec(r.x + r.w, y), ink(39, 60, 73), d.scale)
 	}
 	cx, cy := r.x + r.w / 2, r.y + r.h / 2
 	px, py := r.x + (d.session.state.x + 6) / 12 * r.w, r.y + (d.session.state.z + 6) / 12 * r.h
-	imgui.im_draw_list_add_circle(draw, vec(cx, cy), r.w / 6, ink(55, 80, 94), 64, d.scale)
-	imgui.im_draw_list_add_circle(draw, vec(cx, cy), r.w / 3, ink(55, 80, 94), 64, d.scale)
-	imgui.im_draw_list_add_line(draw, vec(cx, cy), vec(px, py), ink(131, 174, 245), 1.5 * d.scale)
+	drawcompat.circle(draw, vec(cx, cy), r.w / 6, ink(55, 80, 94), 64, d.scale)
+	drawcompat.circle(draw, vec(cx, cy), r.w / 3, ink(55, 80, 94), 64, d.scale)
+	drawcompat.line(draw, vec(cx, cy), vec(px, py), ink(131, 174, 245), 1.5 * d.scale)
 	imgui.im_draw_list_add_triangle_filled(draw, vec(cx, cy - 12 * d.scale), vec(cx - 8 * d.scale, cy + 7 * d.scale), vec(cx + 8 * d.scale, cy + 7 * d.scale), ink(131, 174, 245))
 	imgui.im_draw_list_add_circle_filled(draw, vec(px, py), 8 * d.scale, ink(108, 224, 207), 32)
-	imgui.im_draw_list_add_circle(draw, vec(px, py), 14 * d.scale, ink(108, 224, 207), 40, d.scale)
+	drawcompat.circle(draw, vec(px, py), 14 * d.scale, ink(108, 224, 207), 40, d.scale)
 	text('Drag the green sound around the blue listener.')
 	text('Inner ring: distance attenuation begins.')
 }
