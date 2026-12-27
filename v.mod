@@ -4,5 +4,5 @@ Module {
   author: 'Anton Oreskin'
   version: '1.0.1'
   license: 'MIT'
-  dependencies: ['antono2.imgui@v0.3.1']
+  dependencies: ['antono2.imgui@v0.4.0']
 }

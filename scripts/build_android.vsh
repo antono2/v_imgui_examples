@@ -47,10 +47,9 @@ fn fetch_host(git string, imgui string, pin string, env map[string]string) ! {
 	staged := os.join_path(parent, '.imgui-android-' + rand.uuid_v4())
 	os.mkdir(staged, mode: 0o700)!
 	defer { os.rmdir_all(staged) or {} }
-	checked(git, ['clone', '--depth', '1', '--no-checkout', '--filter=blob:none', host_repository,
-		staged], env)!
-	checked(git, ['-C', staged, 'fetch', '--depth', '1', 'origin', pin], env)!
-	checked(git, ['-C', staged, 'checkout', '--detach', pin], env)!
+	checked(git, ['clone', '--depth', '1', '--no-checkout', '--branch', pin, '--filter=blob:none',
+		host_repository, staged], env)!
+	checked(git, ['-C', staged, 'checkout', '--detach', 'refs/tags/${pin}'], env)!
 	// An empty destination is valid. Never replace an existing checkout.
 	if os.is_dir(imgui) && !os.is_link(imgui) && os.ls(imgui)!.len == 0 {
 		os.rmdir(imgui)!
@@ -76,15 +75,15 @@ fn build(mode string) ! {
 	mut env := os.environ()
 	env['V_BIN'] = compiler
 	env['VEXE'] = compiler
-	pin := output(compiler, ['run', os.join_path(root, 'scripts', 'compatibility.vsh'),
-		'--get', 'imgui_android'], env)!
+	pin := output(compiler, ['run', os.join_path(root, 'scripts', 'imgui_release.vsh')], env)!
 	git := os.find_abs_path_of_executable('git')!
 	if !os.is_file(os.join_path(imgui, 'v.mod')) {
 		fetch_host(git, imgui, pin, env)!
 	}
+	expected := output(git, ['-C', imgui, 'rev-parse', '--verify', 'refs/tags/${pin}^{commit}'], env) or { '' }
 	actual := output(git, ['-C', imgui, 'rev-parse', 'HEAD'], env)!
-	if pin != actual {
-		return error_with_code('The Android host must match ${pin} from compatibility.json. Use a fresh IMGUI_DIR or check out that commit.',
+	if expected != actual {
+		return error_with_code('The Android host must match ${pin} from v.mod. Use a fresh IMGUI_DIR or fetch and check out that tag.',
 			2)
 	}
 	checked(git, ['-C', imgui, 'submodule', 'update', '--init', '--recursive'], env)!

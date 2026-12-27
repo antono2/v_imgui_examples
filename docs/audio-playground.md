@@ -44,16 +44,14 @@ Output is `build/audio_playground` (`.exe` on Windows). `--modules PATH` chooses
 an isolated dependency directory; `--compiler PATH` chooses an explicitly compatible
 V compiler. Existing tracked dependency edits cause a refusal rather than a reset.
 
-The default build uses the ImGui commit in `dependencies.json`. To qualify
-another ImGui checkout, pass its full commit SHA with `--imgui-revision`.
-Use a separate module cache to keep the two native builds available.
+The default build uses the ImGui docking release from `v.mod`.
+The `--tested-deps` fallback selects the ImGui and Audio commits recorded in
+`dependencies.json`. Use a separate module cache for each native build.
+Pass `--imgui-revision` with a full commit SHA to test a different ImGui checkout.
 
 ```sh
-v run scripts/build_audio_playground.vsh --modules build/audio/imgui-preview \
-  --imgui-revision 6dc6b835b038637a8b8539939b0e6e5cc3274644 --test-model
+v run scripts/build_audio_playground.vsh --modules build/audio/release-modules --test-model
 ```
-
-Omit `--imgui-revision` to build with the pinned ImGui revision again.
 
 ## Display scaling and interaction
 

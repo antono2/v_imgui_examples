@@ -39,6 +39,7 @@ struct State {
 }
 
 struct Snapshot {
+	frame    int
 	scale    f64
 	width    int
 	height   int
@@ -290,23 +291,30 @@ fn expected_volume(r Snapshot) bool {
 	return r.state.gain > 0.72 && r.state.gain < 0.79
 }
 
+fn (mut window TestWindow) navigate(key string) ! {
+	// Wait for ImGui to consume the key and apply its navigation before reading focus.
+	window.xdo('key', key)!
+	frame := window.snapshot('frame after sending ${key}')!.frame + 2
+	window.wait_for('navigation after ${key}', fn [frame] (r Snapshot) bool {
+		return r.frame >= frame
+	})!
+}
+
 fn (mut window TestWindow) verify_keyboard() ! {
 	for _ in 0 .. 30 {
 		current := window.snapshot('keyboard focus')!
 		if current.items['play'].focused {
 			break
 		}
-		window.xdo('key', 'Tab')!
-		time.sleep(control_settling)
+		window.navigate('Tab')!
 	}
 	require(window.snapshot('Tab focus')!.items['play'].focused, 'Play is unreachable with Tab')!
-	window.xdo('key', 'space')!
+	window.navigate('space')!
 	window.playing(true, 'Space activates focused Play')!
 	time.sleep(100 * time.millisecond)
 	require(window.snapshot('focus after label change')!.items['play'].focused,
 		'Play lost Tab focus after changing its label')!
-	window.xdo('key', 'space')!
-	time.sleep(100 * time.millisecond)
+	window.navigate('space')!
 	require(window.snapshot('keyboard restart')!.state.playing, 'Space failed to restart playback')!
 	window.xdo('key', 'Escape')!
 	window.playing(false, 'Escape stops after native keyboard activation')!

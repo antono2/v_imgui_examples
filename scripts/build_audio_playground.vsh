@@ -124,6 +124,18 @@ fn checkout(repository string, revision string, directory string, environment ma
 		return error('Dependency has local changes: ${directory}')
 	}
 	current := output(['git', '-C', directory, 'rev-parse', 'HEAD']) or { '' }
+	if revision.starts_with('refs/tags/') {
+		// Record the release ref locally so subsequent builds can reuse the checkout.
+		expected := output(['git', '-C', directory, 'rev-parse', '--verify', '${revision}^{commit}']) or { '' }
+		if expected == '' {
+			tag := revision.all_after('refs/tags/')
+			run(['git', '-C', directory, 'fetch', '--depth', '1', 'origin', 'tag', tag], environment)!
+		} else if expected == current {
+			return
+		}
+		run(['git', '-C', directory, 'checkout', '--quiet', '--detach', revision], environment)!
+		return
+	}
 	if current != revision {
 		run(['git', '-C', directory, 'fetch', '--depth', '1', 'origin', revision], environment)!
 		run(['git', '-C', directory, 'checkout', '--quiet', '--detach', 'FETCH_HEAD'], environment)!
@@ -243,6 +255,8 @@ fn build(root string, modules string, compiler_arg string, imgui_revision string
 	mut revisions := pins.modules.clone()
 	if !tested_deps {
 		revisions['audio'] = current_audio_revision()!
+		release := output([@VEXE, 'run', os.join_path(root, 'scripts', 'imgui_release.vsh')])!
+		revisions['imgui'] = 'refs/tags/${release}'
 	}
 	if imgui_revision != '' {
 		revisions['imgui'] = imgui_revision
@@ -350,7 +364,7 @@ fn run_cli(args []string) ! {
 	build(root, os.abs_path(modules), compiler, imgui_revision.to_lower(), tested_v, tested_deps,
 		tools, test_model, launch) or {
 		if imgui_revision != '' {
-			eprintln('To retry with the pinned ImGui revision, omit --imgui-revision.')
+			eprintln('To retry with the tested ImGui revision, omit --imgui-revision and add --tested-deps.')
 		}
 		if !tested_deps {
 			eprintln('To retry with tested dependency revisions, rerun with --tested-deps.')
