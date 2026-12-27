@@ -1,65 +1,53 @@
-name: Audio playground
+name: ImGui 145 native ABI review
 on:
-  push:
-    branches: [master, audio-playground]
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: audio-playground-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  V_C_ERROR_BUG_REPORT_DISABLED: "1"
+  VJOBS: "2"
 jobs:
-  build:
+  layout:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-2025]
+        include:
+          - os: macos-15
+            cc: cc
+          - os: windows-2022
+            cc: msvc
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    env:
-      V_C_ERROR_BUG_REPORT_DISABLED: '1'
-      V_MACOS_V3_NO_FALLBACK: '1'
-      VJOBS: '2'
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential cmake pkg-config libglfw3-dev mesa-vulkan-drivers vulkan-validationlayers xvfb xdotool x11-xserver-utils imagemagick ffmpeg pulseaudio
-      - name: macOS dependencies
-        if: runner.os == 'macOS'
-        run: brew install cmake pkg-config glfw
-      - uses: prantlf/setup-v-action@92f20bea50d2c9931a28c96bb4997a3c7357baf0 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: antono2/imgui
+          ref: e87d6e434f584a90cb6d0812fa6300a3fd6feab1
+          path: build/abi-base
+          sparse-checkout: include
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: antono2/imgui
+          ref: 6dc6b835b038637a8b8539939b0e6e5cc3274644
+          path: build/abi-candidate
+          sparse-checkout: include
+          persist-credentials: false
+      - uses: prantlf/setup-v-action@92f20bea50d2c9931a28c96bb4997a3c7357baf0
         with:
           version: 0.5.2
           install-dependencies: false
-      - name: Verify bundled chime against generated PCM
-        run: v run scripts/generate_audio_chime.vsh --check
-      - name: Verify the tested compiler and dependency fallback
-        run: v run scripts/build_audio_playground.vsh --ci --test-model --tested-v --tested-deps
-      - name: Provision the tested upstream V snapshot on PATH
-        uses: antono2/vulkan/.github/actions/setup-v@8274459cff5d2eabf87e7d00f67f867b6c527196
-      - name: Verify the exact ImGui preview with Audio Playground
+      - name: Configure MSVC x64
+        if: runner.os == 'Windows'
+        uses: antono2/vulkan/.github/actions/setup-msvc@23ec75dc6015776f3012880148ca90e66f63010a
+      - name: Read layout from the base headers
         run: >-
-          v run scripts/build_audio_playground.vsh --ci --test-model
-          --modules build/audio/imgui-145-modules
-          --imgui-revision 6dc6b835b038637a8b8539939b0e6e5cc3274644
-      - name: Stable action geometry and frame-synchronized native input
-        if: runner.os == 'Linux'
-        run: build/audio/toolchain/v/v-audio -cc cc -gc none run tests/desktop/audio_input_geometry.vsh
-      - name: Actual input at 100–200 percent and compact layouts
-        if: runner.os == 'Linux'
-        run: v run tests/desktop/audio_input.vsh
-      - name: Native stereo audio loopback
-        if: runner.os == 'Linux'
-        run: v run tests/desktop/audio_output.vsh
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: audio-validation-${{ runner.os }}
-          path: build/audio-validation/
-          if-no-files-found: ignore
+          v -cc ${{ matrix.cc }} -gc none -cflags "-Ibuild/abi-base/include"
+          run tests/desktop/imgui_145_native_layout.v
+      - name: Read layout from the pull request headers
+        run: >-
+          v -cc ${{ matrix.cc }} -gc none -cflags "-Ibuild/abi-candidate/include"
+          run tests/desktop/imgui_145_native_layout.v
