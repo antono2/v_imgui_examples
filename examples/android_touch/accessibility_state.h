@@ -1,3 +1,4 @@
+// Preserves the accessibility preferences across recreation of the Android UI context.
 #ifndef V_IMGUI_TOUCH_ACCESSIBILITY_STATE_H
 #define V_IMGUI_TOUCH_ACCESSIBILITY_STATE_H
 // The UI DSO stays loaded across context/window recreation. Only the render
