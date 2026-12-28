@@ -1,4 +1,3 @@
-
 # Dear ImGui and ImPlot examples in V
 
 [Project portfolio](https://oreskin.de/projects_en.php)
@@ -6,6 +5,7 @@
 Small runnable examples for the [`antono2/imgui`](https://github.com/antono2/imgui)
 V bindings. Desktop examples share a GLFW/Vulkan host; the Android example
 reuses upstream's native Vulkan/Activity host and constructs its UI in V.
+![V + Vulkan + GLFW + Dear ImGui](Snapshot_glfw_vulkan.png)
 
 | Example | Demonstrates | Target |
 | --- | --- | --- |
@@ -120,41 +120,13 @@ installation is not wanted. See the ImGui
 [`QUICKSTART.md`](https://github.com/antono2/imgui/blob/master/QUICKSTART.md)
 for Fedora, Windows, static linkage and bundled-GLFW choices.
 
-## Direct source build
+## Documentation
 
-Install the V modules, build the native ImGui library and configure the
-Vulkan/GLFW locations before compiling this repository:
-
-```bash
-v install antono2.imgui
-cd ~/.vmodules/antono2/imgui
-./build_vimgui.vsh --linkage shared --glfw system
-
-git clone https://github.com/antono2/v_imgui_examples
-cd v_imgui_examples
-export VULKAN_SDK=/usr
-export GLFW_INCLUDE=/usr/include
-export GLFW_LIB=/usr/lib/x86_64-linux-gnu
-export VMODULES="${VMODULES:-$HOME/.vmodules}"
-v -no-memory-limit -path "$VMODULES/antono2|@vlib|@vmodules" run .
-```
-
-The generated ImGui and ImPlot bindings make this an unusually large V
-compilation and it may require about 11 GiB of memory. The
-`-no-memory-limit` option prevents V's default compiler memory guard from
-stopping a machine that has sufficient RAM or swap.
-
-The demo requires a graphical session and a Vulkan-capable GPU/driver. Building
-successfully does not guarantee that Vulkan presentation is available on the
-selected machine. CI compiles this standalone demo with MSVC and verifies its
-native Windows DLL artifacts; graphical presentation still requires a real GPU
-session.
-
-The window displays the selected ImGui upstream variant. With the default
-`imgui` docking branch it creates a main-viewport dockspace and offers an
-optional platform-viewports checkbox for moving ImGui windows outside the GLFW
-window. With the `imgui` standard branch, the same source keeps independent
-floating windows and reports that docking is unavailable.
+- [Compatibility and package consumers](docs/compatibility.md)
+- [Direct source build](docs/direct-source-build.md)
+- [Testing checklist](docs/testing.md)
+- [Creating release assets](docs/releasing.md)
+- [Historical validation](docs/validation/README.md)
 
 ## Layout
 
@@ -175,5 +147,3 @@ release work, `scripts/build_release.v` prepares binaries,
 helpers. `packaging/` contains the release launcher. Desktop rendering,
 shortcut and accessibility checks live in `scripts/smoke_desktop.vsh` and
 `tests/desktop/`; Android accessibility checks run against a connected device.
-
-![V + Vulkan + GLFW + Dear ImGui](Snapshot_glfw_vulkan.png)
