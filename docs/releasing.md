@@ -58,6 +58,21 @@ commits only after checks pass, then publish the assets and installation link.
 The upstream imgui release has a docking tag and a companion `-standard` source
 tag; the same example packages can be attached to both repositories' releases.
 
+## Windows compiler selection
+
+Use the V and VC revisions from [compatibility.json](../compatibility.json)
+for both desktop variants. Resolve the profile on the build host with
+`v run scripts/compatibility.vsh`. Windows uses the native x64 TinyCC
+bootstrap in `tcc`. Linux resolves `linux_tcc` instead. Both toolchains
+name the executable `tcc.exe` even though the Linux binary is ELF.
+
+The standard release still uses `v0.4.0-standard`. With V 0.5.3 and
+64-bit V integers, its Vulkan dynamic-state vector has the wrong native
+layout. The GLFW/Vulkan example can build and then crash at startup.
+Keep the pinned compiler until a standard release includes the
+[32-bit vector field fix](https://github.com/antono2/imgui/pull/148).
+Run the relocated package consumer for both variants before promoting ZIPs.
+
 ## Desktop-only patch releases
 
 A desktop fix can be released without rebuilding Android. Run the full portable
