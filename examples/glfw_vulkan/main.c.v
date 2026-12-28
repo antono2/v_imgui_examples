@@ -467,7 +467,6 @@ pub fn (mut app App) frame_render(mut wd impl_vulkan.Window, draw_data &imgui.Im
 	wd.semaphore_index = wd.semaphore_index % u32(wd.frame_semaphores.len)
 
 	image_acquired_semaphore := wd.frame_semaphores[wd.semaphore_index].image_acquired_semaphore
-	render_complete_semaphore := wd.frame_semaphores[wd.semaphore_index].render_complete_semaphore
 	mut res := vk.acquire_next_image_khr(app.device, wd.swapchain, max_u64, image_acquired_semaphore, unsafe { nil }, &wd.frame_index)
 	if res == vk.Result.error_out_of_date_khr || res == vk.Result.suboptimal_khr {
 		app.swapchain_rebuild = true
@@ -479,6 +478,9 @@ pub fn (mut app App) frame_render(mut wd impl_vulkan.Window, draw_data &imgui.Im
 		check_vk_result(res)
 	}
 
+	// Reacquiring this image lets us reuse its presentation semaphore.
+	// A graphics fence alone does not guarantee that presentation consumed it.
+	render_complete_semaphore := wd.frame_semaphores[wd.frame_index].render_complete_semaphore
 	// Wait indefinitely instead of periodically checking
 	res = vk.wait_for_fences(app.device, 1, &wd.frames[wd.frame_index].fence, vk._true, max_u64)
 	check_vk_result(res)
@@ -529,7 +531,7 @@ pub fn (mut app App) frame_present(mut wd impl_vulkan.Window) {
 	if app.swapchain_rebuild {
 		return
 	}
-	render_complete_semaphore := wd.frame_semaphores[wd.semaphore_index].render_complete_semaphore
+	render_complete_semaphore := wd.frame_semaphores[wd.frame_index].render_complete_semaphore
 	mut present_i := vk.PresentInfoKHR{}
 	present_i.waitSemaphoreCount = 1
 	present_i.pWaitSemaphores = &render_complete_semaphore
@@ -547,7 +549,7 @@ pub fn (mut app App) frame_present(mut wd impl_vulkan.Window) {
 	if res != vk.Result.suboptimal_khr {
 		check_vk_result(res)
 	}
-	// Now we can use the next set of semaphores
+	// Only acquisition semaphores rotate independently of the swapchain image.
 	wd.semaphore_index = (wd.semaphore_index + 1) % wd.semaphore_count
 }
 

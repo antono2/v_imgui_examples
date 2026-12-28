@@ -146,6 +146,8 @@ fn self_test(root string) ! {
 	linux := resolve(root, platform: 'linux')!
 	assert windows['v'] == linux['v']
 	assert linux['vc'] == (windows['linux_vc'] or { windows['vc'] })
+	assert linux['tcc'] == windows['linux_tcc']
+	assert linux['tcc'] != windows['tcc']
 	standard := resolve(root, platform: 'linux', variant: 'standard', compiler: 'v3')!
 	assert standard['module_imgui'] == linux['imgui_standard']
 	assert standard['v'] == linux['v3_v'] && standard['vc'] == linux['v3_vc']
