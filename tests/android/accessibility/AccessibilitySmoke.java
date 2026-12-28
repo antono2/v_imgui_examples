@@ -1,3 +1,4 @@
+// Checks Android touch-demo labels, actions, text selection and accessibility events.
 package io.antono2.vimgui.examples.touch.test;
 
 import android.app.Activity;

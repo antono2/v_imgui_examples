@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Declares the touch-demo NativeActivity and its native library. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.antono2.vimgui.examples.touch"
     android:versionCode="2" android:versionName="1.0.2">
